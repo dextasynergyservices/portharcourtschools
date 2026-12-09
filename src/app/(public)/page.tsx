@@ -39,7 +39,7 @@ import {
 import { getOrSetCache } from "@/lib/cache";
 import { db, partners, posts } from "@/lib/db";
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: "Schools Voice — Formerly Port Harcourt Schools",
@@ -90,8 +90,9 @@ export default async function HomePage() {
       async () => {
         return db.query.posts.findMany({
           where: eq(posts.status, "published"),
+          columns: { id: true, slug: true, title: true, publishedAt: true },
           with: {
-            category: true,
+            category: { columns: { name: true, slug: true } },
             author: { columns: { name: true } },
           },
           orderBy: [
@@ -102,7 +103,7 @@ export default async function HomePage() {
           limit: 6,
         });
       },
-      300,
+      900,
     );
   } catch (err) {
     console.warn("Could not fetch homepage live posts:", err);
@@ -127,7 +128,7 @@ export default async function HomePage() {
           },
         });
       },
-      300,
+      900,
     );
   } catch (err) {
     console.warn("Could not fetch homepage partners:", err);

@@ -6,8 +6,9 @@
  */
 
 export const REVALIDATE_INTERVALS = {
-  /** Fast-changing public index / directory listings (5 minutes) */
-  HOMEPAGE: 300,
+  /** Homepage fallback refresh (15 minutes) */
+  HOMEPAGE: 900,
+  /** Directory listings (5 minutes) */
   DIRECTORY: 300,
   /** Blog & Event listing pages (3 minutes) */
   BLOG_LIST: 180,

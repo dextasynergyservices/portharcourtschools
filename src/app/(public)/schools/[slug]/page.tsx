@@ -27,15 +27,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getOrSetCache } from "@/lib/cache";
+import { getTaggedData } from "@/lib/cache";
 import { db, schools } from "@/lib/db";
 import { canOptimizeImage } from "@/lib/image-hosts";
 
 export const revalidate = 600;
 
+// Generate each detail page on first visit and reuse it across requests.
+export function generateStaticParams() {
+  return [];
+}
+
 // Shared by generateMetadata and the page so each visit costs at most one lookup
 const getSchoolBySlug = cache(async (slug: string) => {
-  return getOrSetCache(
+  return getTaggedData(
     `school:${slug}`,
     ["schools", `school:${slug}`],
     async () => {
@@ -133,7 +138,7 @@ export default async function SchoolDetailPage({
   const feeString = formatSchoolFee(school);
   const periodLabel = school.feePeriod === "per_session" ? "session" : "term";
 
-  const relatedSchools = await getOrSetCache(
+  const relatedSchools = await getTaggedData(
     `school_related:${school.id}`,
     ["schools", `school:${slug}`],
     async () => {
