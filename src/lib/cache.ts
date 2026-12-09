@@ -28,6 +28,19 @@ if (typeof setInterval !== "undefined") {
   }
 }
 
+// Always register tags with Next when generating a cached page, even on a warm instance.
+export function getTaggedData<T>(
+  key: string,
+  tags: string[],
+  fetcher: () => Promise<T>,
+  ttlSeconds: number,
+): Promise<T> {
+  return unstable_cache(fetcher, [key], {
+    tags,
+    revalidate: ttlSeconds,
+  })();
+}
+
 /**
  * Two-tier cache helper:
  * L1: In-memory store (60s TTL) per server instance
@@ -51,10 +64,7 @@ export async function getOrSetCache<T>(
   }
 
   // 2. Next.js data cache (runs the fetcher only on a miss)
-  const value = await unstable_cache(fetcher, [key], {
-    tags,
-    revalidate: ttlSeconds,
-  })();
+  const value = await getTaggedData(key, tags, fetcher, ttlSeconds);
 
   // 3. Populate L1 Memory Cache
   memoryCache.set(key, {

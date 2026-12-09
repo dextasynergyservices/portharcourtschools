@@ -36,34 +36,34 @@ test.describe("Schools Directory & Filter Critical Flow", () => {
   }) => {
     test.setTimeout(60000);
 
-    await page.goto("/schools");
+    await page.goto("/schools?category=private");
+    if (isMobile) await page.getByRole("button", { name: /^Filters/ }).click();
+    const input = page.getByRole("textbox", { name: "Search Schools" });
+    await input.fill("  unlikely-school-search-example  ");
+    // Pause past the previous debounce interval to catch implicit submissions.
+    await page.waitForTimeout(600);
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
 
-    // On mobile viewports, open the Filters sheet first
     if (isMobile) {
-      const mobileFilterBtn = page
-        .getByRole("button", { name: /Filters/i })
-        .first();
-      await mobileFilterBtn.click();
-
-      const searchInput = page
-        .locator("#mobile-school-search-input")
-        .or(page.getByRole("dialog").getByPlaceholder(/Name, street, keyword/i))
-        .first();
-      await searchInput.fill("Greenoak");
-
-      // Close the sheet drawer to view results
-      await page.getByRole("button", { name: /Apply Filters/i }).click();
+      await page.getByRole("button", { name: /Apply Filters/ }).click();
     } else {
-      const searchInput = page
-        .locator("#desktop-school-search-input")
-        .or(page.getByPlaceholder(/Name, street, keyword/i))
-        .first();
-      await searchInput.fill("Greenoak");
+      await input.press("Enter");
     }
+    await expect(page).toHaveURL(/q=unlikely-school-search-example/);
+    await expect(page.getByText("No schools match your search")).toBeVisible();
 
-    // Verify Greenoak International School appears
-    await expect(
-      page.getByText(/Greenoak International School/i).first(),
-    ).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    if (isMobile) await page.getByRole("button", { name: /^Filters/ }).click();
+    await expect(input).toHaveValue("unlikely-school-search-example");
+    await input.fill("second-search");
+    await page
+      .getByRole("search")
+      .filter({ has: input })
+      .getByRole("button", { name: "Search", exact: true })
+      .click();
+    await expect(page).toHaveURL(/q=second-search/);
+    await page.getByRole("button", { name: "Clear search query" }).click();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    expect(new URL(page.url()).searchParams.get("category")).toBe("private");
   });
 });
