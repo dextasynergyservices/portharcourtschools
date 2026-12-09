@@ -11,12 +11,17 @@ import {
   StaggerItem,
 } from "@/components/site/motion-wrapper";
 import { Badge } from "@/components/ui/badge";
-import { getOrSetCache } from "@/lib/cache";
+import { getTaggedData } from "@/lib/cache";
 import { db, posts } from "@/lib/db";
 import { isExternalImage, normalizeImageUrl } from "@/lib/utils";
 import { ShareButtons } from "./share-buttons";
 
 export const revalidate = 600;
+
+// Generate each detail page on first visit and reuse it across requests.
+export function generateStaticParams() {
+  return [];
+}
 
 interface ArticlePageProps {
   params: Promise<{
@@ -36,12 +41,12 @@ function calculateReadingTime(html: string): number {
 }
 
 const getPostBySlug = cache(async (slug: string) => {
-  return getOrSetCache(
+  return getTaggedData(
     `post:${slug}`,
     ["posts", `post:${slug}`],
     async () => {
       const [post] = await db.query.posts.findMany({
-        where: eq(posts.slug, slug),
+        where: and(eq(posts.slug, slug), eq(posts.status, "published")),
         with: {
           category: true,
           author: { columns: { name: true } },
@@ -151,7 +156,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   const articleUrl = `${siteUrl}/blog/${post.slug}`;
 
   // Fetch related articles from same category or newest
-  const relatedPosts = await getOrSetCache(
+  const relatedPosts = await getTaggedData(
     `post_related:${post.id}`,
     ["posts", `post:${slug}`],
     () =>
@@ -161,10 +166,14 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           ne(posts.id, post.id),
           post.categoryId ? eq(posts.categoryId, post.categoryId) : undefined,
         ),
-        with: {
-          category: true,
-          author: { columns: { name: true } },
+        columns: {
+          id: true,
+          slug: true,
+          title: true,
+          coverImage: true,
+          publishedAt: true,
         },
+        with: { category: true },
         orderBy: [asc(posts.sortOrder), desc(posts.publishedAt)],
         limit: 3,
       }),

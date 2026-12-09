@@ -4,7 +4,6 @@ import {
   BadgeCheck,
   Filter,
   RotateCcw,
-  Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -76,72 +75,12 @@ const SORT_OPTIONS = [
   { value: "newest", label: "Recently Added" },
 ];
 
-// Standalone Search Input with local state & 300ms debounce
-// Never loses focus when typing!
-function SchoolSearchInput({
-  id = "school-search-input",
-  value,
-  onChange,
-}: {
-  id?: string;
-  value: string;
-  onChange: (val: string | null) => void;
-}) {
-  const [localVal, setLocalVal] = useState(value);
-
-  // Sync external changes (e.g. Reset button)
-  useEffect(() => {
-    setLocalVal(value);
-  }, [value]);
-
-  // Debounced commit to URL query state
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (localVal.trim() !== value.trim()) {
-        onChange(localVal.trim() ? localVal : null);
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [localVal, onChange, value]);
-
-  return (
-    <div className="relative">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-      <Input
-        id={id}
-        value={localVal}
-        onChange={(e) => setLocalVal(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            onChange(localVal.trim() ? localVal : null);
-          }
-        }}
-        placeholder="Name, street, keyword..."
-        className="pl-9 pr-8 h-9 text-xs border-[#D9DEEC] bg-white focus:border-[#184098]"
-      />
-      {localVal && (
-        <button
-          type="button"
-          onClick={() => {
-            setLocalVal("");
-            onChange(null);
-          }}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-[#151B2E]"
-          aria-label="Clear search query"
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 // Standalone Filter Fields to avoid re-mounting on state updates
 interface FilterFieldsProps {
   idPrefix?: string;
-  q: string;
-  setQ: (val: string | null) => void;
+  draftQuery: string;
+  setDraftQuery: (value: string) => void;
+  submitQuery: (value: string) => void;
   area: string;
   setArea: (val: string | null) => void;
   category: string;
@@ -161,8 +100,9 @@ interface FilterFieldsProps {
 
 function FilterFields({
   idPrefix = "filter",
-  q,
-  setQ,
+  draftQuery,
+  setDraftQuery,
+  submitQuery,
   area,
   setArea,
   category,
@@ -188,16 +128,45 @@ function FilterFields({
 
   return (
     <div className="space-y-5 text-xs">
-      {/* Search Input with smooth debounced focus */}
-      <div>
+      <search>
         <label
           htmlFor={searchInputId}
           className="block font-bold text-xs uppercase tracking-wider text-[#151B2E] mb-1.5"
         >
           Search Schools
         </label>
-        <SchoolSearchInput id={searchInputId} value={q || ""} onChange={setQ} />
-      </div>
+        <form
+          className="flex gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitQuery(draftQuery);
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <Input
+              id={searchInputId}
+              value={draftQuery}
+              onChange={(event) => setDraftQuery(event.target.value)}
+              enterKeyHint="search"
+              placeholder="Name, street, keyword..."
+              className="h-9 pr-8 text-xs border-[#D9DEEC] bg-white"
+            />
+            {draftQuery && (
+              <button
+                type="button"
+                onClick={() => submitQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                aria-label="Clear search query"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+          <Button type="submit" size="sm" className="h-9">
+            Search
+          </Button>
+        </form>
+      </search>
 
       {/* Verified Only Toggle */}
       <div className="flex items-center justify-between p-2.5 rounded-lg border border-[#D9DEEC] bg-[#FAFBFF]">
@@ -404,6 +373,20 @@ export function SchoolFilterPanel({
     shallow: false,
   });
 
+  const [draftQuery, setDraftQuery] = useState(q);
+  useEffect(() => {
+    setDraftQuery(q);
+  }, [q]);
+
+  const submitQuery = (value: string) => {
+    const trimmed = value.trim();
+    setDraftQuery(trimmed);
+    if (trimmed !== q) {
+      setQ(trimmed || null);
+      setLimit("9");
+    }
+  };
+
   // Count active non-default filters
   let activeFilterCount = 0;
   if (q && q.trim().length > 0) activeFilterCount++;
@@ -415,6 +398,7 @@ export function SchoolFilterPanel({
   if (verifiedOnly === "true") activeFilterCount++;
 
   const handleResetFilters = () => {
+    setDraftQuery("");
     setQ(null);
     setArea(null);
     setCategory(null);
@@ -434,8 +418,9 @@ export function SchoolFilterPanel({
   };
 
   const filterProps: FilterFieldsProps = {
-    q: q || "",
-    setQ: handleFilterChange(setQ),
+    draftQuery,
+    setDraftQuery,
+    submitQuery,
     area: area || "all",
     setArea: handleFilterChange(setArea),
     category: category || "all",
@@ -523,10 +508,14 @@ export function SchoolFilterPanel({
 
             <div className="pt-3 border-t border-[#D9DEEC]">
               <Button
-                onClick={() => setMobileDrawerOpen(false)}
+                onClick={() => {
+                  submitQuery(draftQuery);
+                  setMobileDrawerOpen(false);
+                }}
                 className="w-full h-11 bg-[#184098] hover:bg-[#08276B] text-white font-bold text-xs"
               >
-                Apply Filters ({totalResults} Results)
+                Apply Filters
+                {draftQuery.trim() === q && ` (${totalResults} Results)`}
               </Button>
             </div>
           </SheetContent>
